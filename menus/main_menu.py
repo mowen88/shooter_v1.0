@@ -1,107 +1,106 @@
 import pygame
-from settings import DEFAULT_DATA, SAVE_DATA, WIDTH, TILESIZE
-from settings import ACTIONS
+from settings import FINGERS, WIDTH, TILESIZE, SAVE_DATA, DEFAULT_DATA
+from entities.base_entity import Entity
 from game_scene import GameScene
+
+class MenuItem(Entity):
+    def __init__(self, scene, groups, pos, alignment, image, z=0, name='', selected_image=None):
+        super().__init__(scene, groups, pos, alignment, image, z, name)
+        self.selected = False
+        self.unselected_image = image
+        self.selected_image = selected_image
+    
+    def custom_draw(self, screen):
+        if self.selected:
+            surf = self.selected_image
+        else:
+            surf = self.unselected_image
+        screen.blit(surf, self.rect)
 
 class MainMenu():
     def __init__(self, app, scene):
         self.app = app
         self.scene = scene
+        self.sprites = pygame.sprite.Group()
         self.title_name = "Main Menu"
         self.selections = ['Continue', 'New Game', 'Options', 'Exit']
-        self.selected_index = 0
-        self.prev_index = 0
-        self.current_selection = self.selections[self.selected_index]
-        self.previous_selection_index = self.selected_index
+        self.selection = None
         self.selected_colour = (255, 0, 64)
         self.normal_colour = (255, 255, 255)
-        self.cursor_width = 0
+        self.create_menu()
+    
+    def create_menu(self):
+        self.sprites.empty()
+        items = []
+        start_y = TILESIZE * 4
+        for index, item in enumerate(self.selections):
+            image = self.app.small_font.render(item, False, self.normal_colour)
+            selected_image = self.app.small_font.render(item, False, self.selected_colour)
+            sprite = MenuItem(scene=self.scene,
+                          groups=[self.sprites],
+                          pos=(WIDTH // 2, start_y + index * TILESIZE),
+                          alignment='midtop',
+                          image=image,
+                          selected_image=selected_image,
+                          name=item)
+            items.append(sprite)
+        return items
 
-    def navigate_y(self):
-        if self.scene.transition.counter != 0:
-            return
-
-        if ACTIONS['pressed']['down']:
-            self.app.audio.play_sfx('navigate_menu')
-            self.selected_index = (self.selected_index + 1) % len(self.selections)
-        elif ACTIONS['pressed']['up']:
-            self.app.audio.play_sfx('navigate_menu')
-            self.selected_index = (self.selected_index - 1) % len(self.selections)
-
-        self.current_selection = self.selections[self.selected_index]
-
-        if ACTIONS['pressed']['fire']:
-            self.app.audio.play_sfx('select_menu')
-            if self.current_selection == 'Exit':
-                self.app.quit_game()
-            elif self.current_selection == 'New Game':
-                self.scene.transition.on_complete = lambda: self.scene.push(GameScene(self.app))
-                SAVE_DATA.update(DEFAULT_DATA)
-                self.app.audio.stop_music()
-                self.app.audio.play_sfx('select_game')
-
-            elif self.current_selection == 'Continue':
-                self.scene.transition.on_complete = lambda: self.scene.push(GameScene(self.app))
-                self.scene.app.read_file('save_data.json', SAVE_DATA)
-                self.app.audio.stop_music()
-                self.app.audio.play_sfx('select_game')
-
-            else:
-                self.change_menu(self.current_selection)
+    def update_selection(self):
+        if FINGERS:
+            # Reset all items
+            self.selection = None
+            for item in self.sprites:
+                item.selected = False
             
+            # Find touched item that was also touched at start
+            for finger_data in FINGERS.values():
+                for item in self.sprites:
+                    current_touch = item.rect.collidepoint(finger_data['current_pos'])
+                    start_touch = item.rect.collidepoint(finger_data['start_pos'])
+                    
+                    if current_touch and start_touch:
+                        self.selection = item.name
+                        item.selected = True
+                        return
+                    
+        elif self.selection:
+            self.change_menu(self.selection)
+            self.selection = None
+        
     def change_menu(self, selection):
         if selection == 'Options':
             from menus.options_menu import OptionsMenu  
             self.scene.menu = OptionsMenu(self.app, self.scene)
 
-    def cursor_blink(self, dt):
-        if self.previous_selection_index != self.selected_index:
-            self.cursor_width = 0
-        
-        self.previous_selection_index = self.selected_index
+        elif selection == 'New Game':
+            SAVE_DATA.update(DEFAULT_DATA)
+            self.app.audio.stop_music()
+            self.app.audio.play_sfx('select_game')
+            self.scene.transition.on_complete = lambda: self.scene.push(GameScene(self.app))
+            
+        elif selection == 'Continue':
+            self.scene.app.read_file('save_data.json', SAVE_DATA)
+            self.app.audio.stop_music()
+            self.app.audio.play_sfx('select_game')
+            self.scene.transition.on_complete = lambda: self.scene.push(GameScene(self.app))
 
-        self.cursor_width += 50 *  dt
-        self.cursor_width = min(TILESIZE // 2, self.cursor_width)
+        else:
+            self.app.quit_game()
 
     def update(self, dt):
         if self.scene.transition.counter != 0:
             return
-        self.navigate_y()
-        self.cursor_blink(dt)
+        self.update_selection()
 
     def draw(self, screen):
-        selections = []
+
         # draw title
         self.app.draw_text(self.app.big_font, self.title_name, (WIDTH // 2, TILESIZE * 2), alignment='midtop', colour=(255, 255, 255))
-        
-        # draw menu items
-        for index, item in enumerate(self.selections):
-            colour = self.selected_colour if item == self.current_selection else self.normal_colour
-            self.app.draw_text(self.app.small_font, item, (WIDTH // 2, TILESIZE * 4 + index * TILESIZE), alignment='midtop', colour=colour)
-            selection_image = self.app.small_font.render(item, False, colour)
-            selection_rect = selection_image.get_rect()
-            selection_rect.midtop = (WIDTH // 2, TILESIZE * 4 + index * TILESIZE)
-            selections.append(selection_rect)
 
-        # draw cursors
-        left_cursor = pygame.Rect(0, 0, self.cursor_width, self.cursor_width)
-        right_cursor = pygame.Rect(0, 0, self.cursor_width, self.cursor_width)
+        # draw menu
+        for sprite in self.sprites:
+            sprite.custom_draw(screen)
 
         if self.scene.transition.counter != 0:
             return
-
-        left_cursor.midright = selections[self.selected_index].midleft - pygame.Vector2(10, 0)
-        pygame.draw.polygon(screen, self.selected_colour, [
-            (left_cursor.right, left_cursor.top),
-            (left_cursor.left - 1, left_cursor.centery),
-            (left_cursor.right, left_cursor.bottom-1)
-        ],
-        1)
-
-        right_cursor.midleft = selections[self.selected_index].midright + pygame.Vector2(10, 0)
-        pygame.draw.polygon(screen, self.selected_colour, [
-            (right_cursor.left, right_cursor.top),
-            (right_cursor.right + 1, right_cursor.centery),
-            (right_cursor.left, right_cursor.bottom-1)
-        ],
-        1)

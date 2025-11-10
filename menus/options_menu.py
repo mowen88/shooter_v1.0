@@ -6,6 +6,7 @@ class OptionsMenu(MainMenu):
         super().__init__(app, scene)
         self.title_name = "Options"
         self.selections = ['Audio', 'Difficulty', 'Back']
+        self.create_menu()
 
     def change_menu(self, selection):
         if selection == 'Difficulty':

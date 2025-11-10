@@ -1,4 +1,6 @@
 
+from pygame.math import Vector2 as Vec2
+
 DEFAULT_DATA = {'Lives':3, 'Health':3, 'Score':0, 'Level':1, 'Area':1, 'Difficulty':'Medium'}
 SAVE_DATA = DEFAULT_DATA.copy()
 
@@ -11,10 +13,12 @@ FPS = 120
 RES = WIDTH, HEIGHT = (320, 180)
 TILESIZE = 20
 
+# Simple touch system - track start and end positions
+FINGERS = {}  # Dictionary to store finger data
 
-ACTIONS = {'pressed':{'pause':False, 'fire':False, 'left':False, 'right':False, 'up':False, 'down':False},
-           'released':{'pause':False, 'fire':False, 'left':False, 'right':False, 'up':False, 'down':False},
-           'held':{'pause':False, 'fire':False, 'left':False, 'right':False, 'up':False, 'down':False}}
+ACTIONS = {'pressed':{'pause':False, 'fire':False, 'left':False, 'right':False, 'up':False, 'down':False, 'touch':False},
+           'released':{'pause':False, 'fire':False, 'left':False, 'right':False, 'up':False, 'down':False, 'touch':False},
+           'held':{'pause':False, 'fire':False, 'left':False, 'right':False, 'up':False, 'down':False, 'touch':False}}
 
 ENEMY_MAP= {0:'',1:'red',2:'purple',3:'black'}
 BOSS_MAP= {1:'1'}

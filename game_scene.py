@@ -13,7 +13,7 @@ class GameScene(BaseScene):
         super().__init__(app)
 
         # game state variables
-        self.gradient_bg = pygame.image.load(f'assets/gradient_bg.png').convert()
+        self.gradient_bg = pygame.image.load(f'assets/media/gradient_bg.png').convert()
         self.gradient_bg = pygame.transform.scale(self.gradient_bg, (WIDTH, HEIGHT))
         self.app.audio.play_music('game_music')
         self.paused = False
